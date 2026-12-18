@@ -1,0 +1,14 @@
+node_modules/
+dist/
+out/
+*.log
+
+# secrets, never commit
+.env
+.env.*
+*.keypair.json
+keys/
+.export/
+
+# stray local scratch
+work/

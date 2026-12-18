@@ -1,0 +1,47 @@
+name: release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: node tools/build.mjs
+        env:
+          PEGASUS_BOARD: ${{ vars.PEGASUS_BOARD_KEY || vars.PEGASUS_BOARD }}
+          PEGASUS_RPC: ${{ vars.PEGASUS_RPC }}
+          # A variable, not a secret, so it can be set without sudo mode. It is
+          # only the key that decrypts board notices. The _2 fallback exists
+          # because the mirror repo still carries the old value under the plain
+          # name and GitHub's variable edit would not save.
+          PEGASUS_BOARD_SECRET: ${{ vars.PEGASUS_BOARD_SECRET2 || vars.PEGASUS_BOARD_SECRET }}
+      - name: zip (windows)
+        run: |
+          cd dist
+          zip -r ../pegasus-win.zip .
+      - name: zip (mac)
+        run: |
+          cd dist
+          rm -f install.ps1 install.cmd
+          zip -r ../pegasus-mac.zip .
+      - name: version
+        id: v
+        run: echo "value=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "v${{ steps.v.outputs.value }}" pegasus-win.zip pegasus-mac.zip install.sh \
+            --title "v${{ steps.v.outputs.value }}" \
+            --notes "Install with install.cmd on Windows or install.sh on macOS. Unsigned build."
